@@ -1,0 +1,806 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ocean Explorer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#001c35;color:white;font-family:Arial,sans-serif}
+canvas{display:block}
+button{font:inherit;cursor:pointer;color:white;background:#087c9d;border:1px solid #8ceaff77;border-radius:12px;padding:10px 14px}
+button:active{transform:scale(.96)}
+#ui{position:fixed;inset:0;pointer-events:none}
+.panel{background:linear-gradient(135deg,#042d48ef,#064c65dc);border:1px solid #8ceaff55;border-radius:15px;padding:12px;backdrop-filter:blur(10px);box-shadow:0 5px 25px #00111c66}
+#top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+#brand{font-size:19px;font-weight:900;letter-spacing:2px;color:#9af2ff}
+.small{font-size:12px;color:#d2f6ff;line-height:1.7}
+#stats{min-width:155px}
+#mission{position:absolute;top:105px;left:12px;width:230px;font-size:12px}
+#mission b{color:#9cf1ff}
+#progress{height:6px;background:#ffffff33;border-radius:10px;margin-top:7px;overflow:hidden}
+#progress div{height:100%;background:#77f2dc;width:0}
+#zone{color:#a8f4ff;font-weight:bold}
+#bottom{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);text-align:center;font-size:11px;color:#d2f5ff;text-shadow:0 2px 5px #000;white-space:nowrap}
+.ctrl{height:48px;padding:0;background:#06496dcc;font-size:20px;touch-action:none}
+#joystick{position:absolute;left:15px;bottom:20px;width:145px;height:145px;z-index:10;pointer-events:auto;touch-action:none}
+#joyBase{width:125px;height:125px;position:absolute;left:10px;top:10px;border-radius:50%;background:radial-gradient(circle,#276e8b99,#062e4dcc);border:2px solid #a5efff99;box-shadow:0 0 25px #4edfff44;touch-action:none}
+#joyKnob{width:53px;height:53px;position:absolute;left:34px;top:34px;border-radius:50%;background:linear-gradient(145deg,#b8f5ff,#2999bd);border:2px solid white;box-shadow:0 4px 15px #001b35aa;pointer-events:none}
+#verticalControls{position:absolute;right:18px;bottom:32px;display:flex;flex-direction:column;gap:9px;z-index:10;pointer-events:auto}
+#verticalControls button{width:55px;height:55px;padding:0;touch-action:none;background:#06496dcc;font-size:20px}
+#actions{position:absolute;left:165px;bottom:35px;display:flex;flex-direction:column;gap:7px;pointer-events:auto}
+#actions button{background:#06496dcc;font-size:12px}
+#notice{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);font-size:19px;font-weight:bold;text-align:center;text-shadow:0 3px 8px #001;opacity:0;transition:opacity .3s;max-width:85%;pointer-events:none}
+#oxygen{height:6px;background:#ffffff33;border-radius:9px;overflow:hidden;margin-top:5px}
+#oxygen div{height:100%;background:#71edff;width:100%}
+#menu,#modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#001a30b9;backdrop-filter:blur(7px);z-index:5;padding:18px}
+#menu .box,#modal .box{width:min(440px,95vw);background:linear-gradient(150deg,#073c58,#031e38);border:1px solid #9aefff88;border-radius:22px;padding:25px;text-align:center;box-shadow:0 15px 60px #0009}
+#menu h1{font-size:34px;color:#9af1ff;margin:0 0 8px;letter-spacing:3px}
+#menu p,#modal p{color:#d6f5ff;line-height:1.6;font-size:14px}
+#modal h2{color:#a4f3ff}
+#modal .message{font-size:19px;line-height:1.6;color:#fff6e9;margin:20px 0}
+.hidden{display:none!important}
+#tools{position:absolute;top:105px;right:12px;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+#tools button{padding:8px 11px;font-size:12px}
+#map{position:fixed;inset:0;background:#001a2aee;z-index:6;display:flex;align-items:center;justify-content:center;padding:15px}
+#map .box{width:min(430px,95vw);padding:20px;border:1px solid #76d9ed;border-radius:18px;background:#052d47;text-align:center}
+.maparea{height:240px;position:relative;background:radial-gradient(ellipse,#187e8e,#073d5d 65%,#02243c);border-radius:15px;overflow:hidden;margin:15px 0}
+.maparea span{position:absolute;font-size:12px}
+.dot{width:12px;height:12px;border-radius:50%;background:#fff;box-shadow:0 0 12px white;position:absolute}
+@media(max-width:650px){
+ #brand{font-size:15px}
+ #mission{top:100px;width:185px}
+ #stats{min-width:130px}
+ #tools{top:auto;right:12px;bottom:185px}
+ #bottom{bottom:5px;font-size:10px}
+ #joystick{left:2px;bottom:8px;transform:scale(.88);transform-origin:bottom left}
+ #actions{left:118px;bottom:22px}
+ #actions button{font-size:10px;padding:9px 8px}
+ #verticalControls{right:8px;bottom:22px}
+}
+</style>
+</head>
+<body>
+
+<div id="menu">
+ <div class="box">
+  <div style="font-size:45px">🌊</div>
+  <h1>OCEAN EXPLORER</h1>
+  <p>Un océano inmenso. Secretos escondidos. Pequeños tesoros que encontrar mi amor.</p>
+  <p><b>Tu aventura comienza en el Arrecife de Cristal.</b></p>
+  <button id="start" style="width:100%;font-weight:bold">COMENZAR A EXPLORAR</button>
+  <p style="font-size:11px">Joystick para nadar · Ratón para orientar la cámara · E para interactuar</p>
+ </div>
+</div>
+
+<div id="modal" class="hidden">
+ <div class="box">
+  <div id="modalIcon" style="font-size:42px">💎</div>
+  <h2 id="modalTitle">Tesoro encontrado</h2>
+  <div class="message" id="modalMessage"></div>
+  <p id="modalExtra"></p>
+  <button id="closeModal">CONTINUAR</button>
+ </div>
+</div>
+
+<div id="map" class="hidden">
+ <div class="box">
+  <h2>🧭 MAPA DEL OCÉANO</h2>
+  <div class="maparea">
+   <span style="left:10%;top:12%">🌊 Arrecife</span>
+   <span style="left:66%;top:18%">🔒 Gruta</span>
+   <span style="left:15%;top:76%">🔒 Abismo</span>
+   <span class="dot" id="mapDot" style="left:48%;top:48%"></span>
+  </div>
+  <p id="mapInfo">Explora para descubrir nuevas zonas.</p>
+  <button id="closeMap">VOLVER</button>
+ </div>
+</div>
+
+<div id="ui">
+ <div id="top">
+  <div class="panel">
+   <div id="brand">🌊 OCEAN EXPLORER</div>
+   <div class="small">Nivel <b id="level">1</b> · ⭐ <b id="coins">0</b> · XP <b id="xp">0</b></div>
+   <div id="progress"><div id="xpbar"></div></div>
+  </div>
+  <div class="panel" id="stats">
+   <div class="small">🫧 OXÍGENO <b id="oxyText">100%</b></div>
+   <div id="oxygen"><div id="oxyBar"></div></div>
+   <div class="small">📍 <span id="zone">Arrecife de Cristal</span></div>
+   <div class="small">💎 Perlas: <b id="pearlCount">0</b></div>
+  </div>
+ </div>
+
+ <div class="panel" id="mission">
+  <b>📜 MISIÓN</b>
+  <div id="missionName">Perlas</div>
+  <div class="small" id="missionDesc">Encuentra 5 perlas normales.</div>
+  <div class="small" id="missionCount">0 / 5</div>
+ </div>
+
+ <div id="tools">
+  <button id="mapBtn">🗺️ Mapa</button>
+  <button id="journalBtn">💌 Recuerdos</button>
+  <button id="shopBtn">🛍️ Tienda</button>
+  <button id="saveBtn">💾 Guardar</button>
+ </div>
+
+ <div id="actions">
+  <button id="interact">✦ INTERACTUAR</button>
+  <button id="surface">⬆ SUPERFICIE</button>
+ </div>
+
+ <div id="joystick">
+  <div id="joyBase"><div id="joyKnob"></div></div>
+ </div>
+
+ <div id="verticalControls">
+  <button class="ctrl" data-key=" ">⬆</button>
+  <button class="ctrl" data-key="shift">⬇</button>
+ </div>
+
+ <div id="notice"></div>
+ <div id="bottom">Explora, descubre y encuentra los secretos del océano</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{
+"use strict";
+if(!window.THREE){alert("No se pudo cargar el motor 3D. Comprueba tu conexión.");return}
+
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rand=(a,b)=>a+Math.random()*(b-a);
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x087b9e);
+scene.fog=new THREE.FogExp2(0x087b9e,.006);
+
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.1,600);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+renderer.shadowMap.enabled=true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xa9f3ff,0x163b49,2));
+const sun=new THREE.DirectionalLight(0xd3faff,2.3);
+sun.position.set(-35,65,25);
+sun.castShadow=true;
+scene.add(sun);
+
+const material=(color,rough=.8)=>new THREE.MeshStandardMaterial({color,roughness:rough});
+
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(500,500),material(0x9d9675));
+floor.rotation.x=-Math.PI/2;
+floor.position.y=-30;
+floor.receiveShadow=true;
+scene.add(floor);
+
+const surface=new THREE.Mesh(new THREE.PlaneGeometry(500,500),new THREE.MeshBasicMaterial({
+ color:0x54d4e8,transparent:true,opacity:.10,side:THREE.DoubleSide
+}));
+surface.rotation.x=-Math.PI/2;
+surface.position.y=25;
+scene.add(surface);
+
+/* PERSONAJE: PERRITO BLANCO ORIGINAL */
+const player=new THREE.Group();
+scene.add(player);
+
+const whiteFur=material(0xfaf8ed,.95);
+const blackFur=material(0x20252b,.9);
+const redCollar=material(0xe83e58,.5);
+const noseMat=material(0x25252b,.45);
+const eyeMat=new THREE.MeshBasicMaterial({color:0x101820});
+
+const dogBody=new THREE.Mesh(new THREE.SphereGeometry(.65,24,18),whiteFur);
+dogBody.scale.set(.85,.85,1.35);
+dogBody.position.set(0,-.05,.12);
+dogBody.castShadow=true;
+player.add(dogBody);
+
+const dogHead=new THREE.Group();
+dogHead.position.set(0,.58,-.62);
+player.add(dogHead);
+
+const head=new THREE.Mesh(new THREE.SphereGeometry(.53,24,20),whiteFur);
+head.scale.set(1,1,.95);
+head.castShadow=true;
+dogHead.add(head);
+
+const muzzle=new THREE.Mesh(new THREE.SphereGeometry(.27,18,14),whiteFur);
+muzzle.position.set(0,-.16,-.43);
+muzzle.scale.set(1,.72,1);
+dogHead.add(muzzle);
+
+const nose=new THREE.Mesh(new THREE.SphereGeometry(.105,16,12),noseMat);
+nose.position.set(0,-.12,-.67);
+dogHead.add(nose);
+
+const dogLegs=[];
+
+for(const side of [-1,1]){
+ const eye=new THREE.Mesh(new THREE.SphereGeometry(.055,12,12),eyeMat);
+ eye.position.set(side*.19,.12,-.455);
+ dogHead.add(eye);
+
+ const ear=new THREE.Mesh(new THREE.SphereGeometry(.28,16,16),blackFur);
+ ear.scale.set(.65,1.5,.48);
+ ear.position.set(side*.43,-.08,-.02);
+ ear.rotation.z=side*-.25;
+ dogHead.add(ear);
+
+ const frontLeg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.42,5,10),whiteFur);
+ frontLeg.position.set(side*.38,-.58,-.38);
+ player.add(frontLeg);
+ dogLegs.push(frontLeg);
+
+ const rearLeg=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.42,5,10),whiteFur);
+ rearLeg.position.set(side*.38,-.58,.68);
+ player.add(rearLeg);
+ dogLegs.push(rearLeg);
+}
+
+const collar=new THREE.Mesh(new THREE.TorusGeometry(.43,.075,10,32),redCollar);
+collar.rotation.x=Math.PI/2;
+collar.position.set(0,.35,-.42);
+dogHead.add(collar);
+
+const tail=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.42,5,10),whiteFur);
+tail.position.set(0,.2,1.02);
+tail.rotation.x=-.8;
+player.add(tail);
+
+player.position.set(0,-3,0);
+
+const pearls=[],specials=[],fish=[],bubbles=[],treasures=[];
+const rocksMat=material(0x5c7677);
+const corals=[0xf17d9a,0xf4ae57,0x8e83d7,0x45c4a9].map(c=>material(c));
+
+function rock(x,z,size){
+ const m=new THREE.Mesh(new THREE.DodecahedronGeometry(size,1),rocksMat);
+ m.position.set(x,-30+size*.35,z);
+ m.scale.set(1,rand(.7,1.4),rand(.7,1.4));
+ m.castShadow=true;
+ scene.add(m);
+}
+
+function coral(x,z){
+ const g=new THREE.Group();
+ g.position.set(x,-30,z);
+ const m=corals[Math.floor(Math.random()*corals.length)];
+ for(let i=0;i<6;i++){
+  const h=rand(1.5,4);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.10,.22,h,7),m);
+  stem.position.set(rand(-.7,.7),h/2,rand(-.6,.6));
+  stem.rotation.z=rand(-.35,.35);
+  g.add(stem);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(.22,8,8),m);
+  tip.position.set(stem.position.x,h,stem.position.z);
+  g.add(tip);
+ }
+ scene.add(g);
+}
+
+for(let i=0;i<180;i++){
+ const x=rand(-115,115),z=rand(-115,115);
+ if(Math.hypot(x,z)<10)continue;
+ if(i%3===0)coral(x,z);
+ else rock(x,z,rand(1,3.8));
+}
+
+function makePearl(id,x,y,z,special=false,message=""){
+ const g=new THREE.Group();
+ g.position.set(x,y,z);
+ const orb=new THREE.Mesh(new THREE.SphereGeometry(special?.42:.28,18,14),new THREE.MeshStandardMaterial({
+  color:special?0xffd9ed:0xfff0c9,
+  metalness:.45,
+  roughness:.12,
+  emissive:special?0x78365c:0x42301a
+ }));
+ g.add(orb);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(special?.68:.45,.035,7,28),new THREE.MeshBasicMaterial({
+  color:special?0xffa5dc:0x8df4ff
+ }));
+ g.add(ring);
+ if(special){
+  const light=new THREE.PointLight(0xff9bd9,1.2,7);
+  g.add(light);
+ }
+ scene.add(g);
+ const item={id,group:g,special,message,got:false};
+ (special?specials:pearls).push(item);
+}
+
+let id=0;
+for(let i=0;i<32;i++)makePearl("p"+id++,rand(-65,65),rand(-24,-5),rand(-65,65));
+
+const messages=[
+"Amo imaginar todas las experiencias bonitas que todavía podemos compartir.",
+"Amo que seas Michelle. No necesito una versión distinta de tí, me enamoraste tú, tu esencia.",
+"Amo que seas tú, siempre lo serás.",
+"Si pudiera elegirte de nuevo, volvería a encontrarte en esta y en mil vidas.",
+"Hay algo en vos que siempre me hace volver, algo en tus ojos, en tí.",
+"Me gusta pensar en todos los lugares que todavía nos faltan por conocer juntas.",
+"No necesito que cada día sea perfecto para sentir que vale la pena compartirlo con vos.",
+"Entre tantas personas, qué bonito que nuestras historias se hayan encontrado.",
+"Quiero seguir descubriendo tus pensamientos, tus sueños y todas tus pequeñas rarezas.",
+"Mi parte favorita de muchos días es saber que existís en ellos."
+];
+
+const specialSpots=[
+[-80,-13,-75],[-75,-18,70],[70,-15,-75],[78,-20,75],
+[0,-25,95],[95,-12,0],[-105,-12,0],[0,-8,-100],
+[35,-23,35],[-35,-23,-35]
+];
+specialSpots.forEach((p,i)=>makePearl("s"+i,p[0],p[1],p[2],true,messages[i]));
+
+function treasure(x,y,z){
+ const g=new THREE.Group();
+ g.position.set(x,y,z);
+ const box=new THREE.Mesh(new THREE.BoxGeometry(1.5,.9,1),material(0x9a6336));
+ const lid=new THREE.Mesh(new THREE.BoxGeometry(1.6,.35,1.1),material(0xd49b48));
+ lid.position.y=.55;
+ g.add(box,lid);
+ const glow=new THREE.PointLight(0xffd36c,1.3,8);
+ glow.position.y=1;
+ g.add(glow);
+ scene.add(g);
+ treasures.push({group:g,got:false});
+}
+for(let i=0;i<8;i++)treasure(rand(-90,90),-28,rand(-90,90));
+
+for(let i=0;i<32;i++){
+ const f=new THREE.Group();
+ const m=material([0xffa94f,0x42dfc0,0xff82b2,0x78b8ff][i%4],.4);
+ const b=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),m);
+ b.scale.set(1.5,.7,.7);
+ f.add(b);
+ const tailFish=new THREE.Mesh(new THREE.ConeGeometry(.3,.6,5),m);
+ tailFish.rotation.z=-Math.PI/2;
+ tailFish.position.x=-.8;
+ f.add(tailFish);
+ f.position.set(rand(-100,100),rand(-22,12),rand(-100,100));
+ scene.add(f);
+ fish.push({f,base:f.position.clone(),speed:rand(.3,.8)});
+}
+
+for(let i=0;i<70;i++){
+ const b=new THREE.Mesh(new THREE.SphereGeometry(rand(.04,.14),8,8),new THREE.MeshBasicMaterial({
+  color:0xc2faff,transparent:true,opacity:.5
+ }));
+ b.position.set(rand(-120,120),rand(-28,23),rand(-120,120));
+ scene.add(b);
+ bubbles.push(b);
+}
+
+const state={
+ coins:0,xp:0,level:1,normal:0,special:0,chests:0,
+ speed:1,oxygenMax:100,unlockedGrotto:false,unlockedAbyss:false,
+ collected:[],mission:0
+};
+
+try{
+ const old=JSON.parse(localStorage.getItem("oceanExplorerFinal")||"{}");
+ Object.assign(state,old);
+}catch(e){}
+
+const collected=new Set(state.collected||[]);
+[...pearls,...specials].forEach(p=>{
+ if(collected.has(p.id)){p.got=true;p.group.visible=false}
+});
+treasures.forEach((t,i)=>{
+ if(collected.has("t"+i)){t.got=true;t.group.visible=false}
+});
+
+let oxygen=state.oxygenMax,yaw=0,pitch=0,started=false,modalOpen=false;
+const keys={};
+
+let currentMission=clamp(Number(state.mission)||0,0,missionsLength()-1);
+
+function missionsLength(){return 5}
+
+let joyX=0,joyY=0,joyActive=false;
+const joyBase=$("joyBase");
+const joyKnob=$("joyKnob");
+
+function updateJoystick(e){
+ const rect=joyBase.getBoundingClientRect();
+ let dx=e.clientX-(rect.left+rect.width/2);
+ let dy=e.clientY-(rect.top+rect.height/2);
+ const max=43;
+ const len=Math.hypot(dx,dy);
+ if(len>max){dx=dx/len*max;dy=dy/len*max}
+ joyX=dx/max;
+ joyY=dy/max;
+ joyKnob.style.transform=`translate(${dx}px,${dy}px)`;
+}
+
+function releaseJoystick(){
+ joyActive=false;
+ joyX=0;
+ joyY=0;
+ joyKnob.style.transform="translate(0px,0px)";
+}
+
+joyBase.addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ joyActive=true;
+ joyBase.setPointerCapture(e.pointerId);
+ updateJoystick(e);
+});
+joyBase.addEventListener("pointermove",e=>{
+ if(joyActive)updateJoystick(e);
+});
+joyBase.addEventListener("pointerup",releaseJoystick);
+joyBase.addEventListener("pointercancel",releaseJoystick);
+joyBase.addEventListener("lostpointercapture",releaseJoystick);
+
+const missions=[
+ {name:"Perlas",desc:"Encuentra 5 perlas normales.",target:5,kind:"normal"},
+ {name:"Un océano de tesoros",desc:"Abre 3 cofres escondidos.",target:3,kind:"chest"},
+ {name:"La ruina secreta",desc:"Encuentra 3 perlas especiales.",target:3,kind:"special"},
+ {name:"Hacia las profundidades",desc:"Descubre 6 perlas especiales.",target:6,kind:"special"},
+ {name:"Los secretos del océano",desc:"Encuentra todos los tesoros especiales.",target:10,kind:"special"}
+];
+
+function save(showMessage=true){
+ state.collected=[...collected];
+ state.mission=currentMission;
+ try{
+  localStorage.setItem("oceanExplorerFinal",JSON.stringify(state));
+  if(showMessage)say("Progreso guardado 💾");
+ }catch(e){
+  say("No se pudo guardar el progreso");
+ }
+}
+
+function xpGain(n){
+ state.xp+=n;
+ while(state.xp>=state.level*100){
+  state.xp-=state.level*100;
+  state.level++;
+  say("¡NIVEL "+state.level+" ALCANZADO! ⭐");
+ }
+}
+
+function update(){
+ $("level").textContent=state.level;
+ $("coins").textContent=state.coins;
+ $("xp").textContent=state.xp;
+ $("xpbar").style.width=(state.xp/(state.level*100)*100)+"%";
+ $("pearlCount").textContent=state.normal+state.special;
+ $("oxyText").textContent=Math.round(oxygen)+"%";
+ $("oxyBar").style.width=(oxygen/state.oxygenMax*100)+"%";
+ const m=missions[currentMission];
+ $("missionName").textContent=m.name;
+ $("missionDesc").textContent=m.desc;
+ const v=m.kind==="normal"?state.normal:m.kind==="chest"?state.chests:state.special;
+ $("missionCount").textContent=Math.min(v,m.target)+" / "+m.target;
+}
+
+function say(text){
+ const n=$("notice");
+ n.textContent=text;
+ n.style.opacity=1;
+ clearTimeout(say.timer);
+ say.timer=setTimeout(()=>n.style.opacity=0,2300);
+}
+
+function popup(icon,title,message,extra=""){
+ modalOpen=true;
+ $("modalIcon").textContent=icon;
+ $("modalTitle").textContent=title;
+ $("modalMessage").textContent=message;
+ $("modalExtra").textContent=extra;
+ $("modal").classList.remove("hidden");
+}
+
+function closePopup(){
+ $("modal").classList.add("hidden");
+ modalOpen=false;
+}
+$("closeModal").onclick=closePopup;
+
+function missionCheck(){
+ const m=missions[currentMission];
+ const v=m.kind==="normal"?state.normal:m.kind==="chest"?state.chests:state.special;
+ if(v>=m.target){
+  state.coins+=50;
+  xpGain(70);
+  currentMission=Math.min(currentMission+1,missions.length-1);
+  popup("🏆","¡MISIÓN COMPLETADA!",m.name,"Recompensa: 50 monedas y 70 XP.");
+  save(false);
+  update();
+ }
+}
+
+function collect(item){
+ if(item.got)return;
+ item.got=true;
+ item.group.visible=false;
+ collected.add(item.id);
+ if(item.special){
+  state.special++;
+  state.coins+=25;
+  xpGain(40);
+  popup("💗","PERLA DE RECUERDO",item.message,"Has encontrado un recuerdo especial. +25 monedas · +40 XP");
+ }else{
+  state.normal++;
+  state.coins+=10;
+  xpGain(15);
+  say("Perla encontrada · +10 monedas · +15 XP");
+ }
+ update();
+ missionCheck();
+ save(false);
+}
+
+function interact(){
+ if(modalOpen)return;
+ let best=null,dist=5;
+ for(const p of [...pearls,...specials]){
+  if(p.got)continue;
+  const d=player.position.distanceTo(p.group.position);
+  if(d<dist){dist=d;best={type:"pearl",item:p}}
+ }
+ treasures.forEach((t,i)=>{
+  if(t.got)return;
+  const d=player.position.distanceTo(t.group.position);
+  if(d<dist){dist=d;best={type:"chest",item:t,index:i}}
+ });
+ if(!best){say("No hay tesoros cerca. Sigue explorando.");return}
+ if(best.type==="pearl")collect(best.item);
+ else{
+  best.item.got=true;
+  best.item.group.visible=false;
+  collected.add("t"+best.index);
+  state.chests++;
+  state.coins+=40;
+  xpGain(50);
+  popup("🧰","¡ESO AMOR!","Encontraste un tesoro escondido en el océano.","+40 monedas · +50 XP");
+  update();
+  missionCheck();
+  save(false);
+ }
+}
+$("interact").onclick=interact;
+$("saveBtn").onclick=save;
+
+$("mapBtn").onclick=()=>{
+ $("map").classList.remove("hidden");
+ $("mapDot").style.left=clamp(48+player.position.x/3,2,90)+"%";
+ $("mapDot").style.top=clamp(48+player.position.z/3,2,90)+"%";
+ $("mapInfo").textContent="Tu posición aproximada en el océano.";
+};
+$("closeMap").onclick=()=>$("map").classList.add("hidden");
+
+$("journalBtn").onclick=()=>{
+ const found=specials.filter(p=>p.got);
+ popup("💌","DIARIO DE RECUERDOS",
+ found.length?found.map((p,i)=>(i+1)+". "+p.message).join("\n\n"):"Todavía no has encontrado perlas de recuerdo amor. Busca los destellos rosados por el océano.",
+ found.length+" de "+specials.length+" recuerdos descubiertos.");
+ $("modalMessage").style.whiteSpace="pre-line";
+};
+
+$("shopBtn").onclick=()=>{
+ const owned=state.speed>1;
+ popup("🛍️","TIENDA DEL BUZO",
+ "ALETAS TURBO\nAumentan tu velocidad de nado.\n\nCOSTO: 100 monedas.\n\n"+(owned?"Ya tienes esta mejora.":"Pulsa COMPRAR para adquirirlas."),
+ "Monedas disponibles: "+state.coins);
+ $("modalExtra").innerHTML="";
+ const b=document.createElement("button");
+ b.textContent=owned?"COMPRADO":"COMPRAR ALETAS";
+ b.style.marginTop="10px";
+ b.onclick=()=>{
+  if(owned)return;
+  if(state.coins<100){say("Necesitas 100 monedas");return}
+  state.coins-=100;
+  state.speed=1.65;
+  save(false);
+  update();
+  closePopup();
+  say("¡Aletas turbo desbloqueadas!");
+ };
+ $("modalExtra").appendChild(b);
+};
+
+$("surface").onclick=()=>{
+ player.position.y=20;
+ oxygen=state.oxygenMax;
+ say("Oxígeno recargado. ¡Sigue explorando amor!");
+};
+
+document.addEventListener("keydown",e=>{
+ keys[e.key.toLowerCase()]=true;
+ if(e.key===" ")e.preventDefault();
+ if(e.key.toLowerCase()==="e")interact();
+});
+document.addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+
+document.querySelectorAll("[data-key]").forEach(b=>{
+ const k=b.dataset.key;
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  b.setPointerCapture(e.pointerId);
+  keys[k]=true;
+ });
+ const release=()=>keys[k]=false;
+ ["pointerup","pointercancel","lostpointercapture"].forEach(ev=>b.addEventListener(ev,release));
+});
+
+let dragging=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener("pointerdown",e=>{
+ if(e.pointerType==="mouse"){
+  dragging=true;
+  lastX=e.clientX;
+  lastY=e.clientY;
+ }
+});
+window.addEventListener("pointerup",()=>dragging=false);
+window.addEventListener("pointermove",e=>{
+ if(!dragging)return;
+ yaw-=(e.clientX-lastX)*.005;
+ pitch=clamp(pitch+(e.clientY-lastY)*.003,-.8,.8);
+ lastX=e.clientX;
+ lastY=e.clientY;
+});
+
+function zoneUpdate(){
+ const x=player.position.x,z=player.position.z;
+ let zone="Arrecife de Cristal";
+ if(x>45){
+  if(state.normal>=5){
+   state.unlockedGrotto=true;
+   zone="Ruina de las Perlas";
+  }else{
+   player.position.x=44;
+   zone="Puerta de la ruina";
+  }
+ }
+ if(x<-45){
+  if(state.special>=3){
+   state.unlockedAbyss=true;
+   zone="Abismo Azul";
+  }else{
+   player.position.x=-44;
+   zone="Puerta del Abismo";
+  }
+ }
+ if(Math.abs(z)>115)player.position.z=clamp(z,-115,115);
+ $("zone").textContent=zone;
+}
+
+const clock=new THREE.Clock();
+
+function animate(){
+ requestAnimationFrame(animate);
+ if(!started)return;
+
+ const dt=Math.min(clock.getDelta(),.04);
+ const t=clock.elapsedTime;
+
+ if(!modalOpen){
+  const m=new THREE.Vector3(joyX,0,joyY);
+
+  if(keys.w||keys.arrowup)m.z-=1;
+  if(keys.s||keys.arrowdown)m.z+=1;
+  if(keys.a||keys.arrowleft)m.x-=1;
+  if(keys.d||keys.arrowright)m.x+=1;
+  if(keys[" "])m.y+=1;
+  if(keys.shift)m.y-=1;
+
+  if(m.length()>1)m.normalize();
+
+  if(m.length()>0){
+   const c=Math.cos(yaw),s=Math.sin(yaw);
+   const dx=m.x*c+m.z*s;
+   const dz=-m.x*s+m.z*c;
+   const speed=6*state.speed;
+
+   player.position.x+=dx*speed*dt;
+   player.position.z+=dz*speed*dt;
+   player.position.y+=m.y*speed*dt;
+
+   if(Math.abs(dx)+Math.abs(dz)>.01){
+    player.rotation.y=Math.atan2(-dx,-dz);
+   }
+  }
+
+  const moving=m.length()>.05;
+  if(moving){
+   const walk=Math.sin(t*12);
+   dogLegs.forEach((leg,i)=>{
+    leg.rotation.x=walk*(i%2===0?1:-1)*.42;
+   });
+   tail.rotation.z=Math.sin(t*5)*.2;
+  }else{
+   dogLegs.forEach(leg=>leg.rotation.x=0);
+   tail.rotation.z=Math.sin(t*2)*.08;
+  }
+
+  dogHead.rotation.y=Math.sin(t*1.5)*.035;
+ }
+
+ player.position.x=clamp(player.position.x,-120,120);
+ player.position.z=clamp(player.position.z,-120,120);
+ player.position.y=clamp(player.position.y,-28,23);
+
+ zoneUpdate();
+
+ if(player.position.y>18)oxygen=Math.min(state.oxygenMax,oxygen+dt*25);
+ else oxygen=Math.max(0,oxygen-dt*.4);
+
+ if(oxygen<=0){
+  oxygen=state.oxygenMax;
+  player.position.y=20;
+  say("Oxígeno agotado: regresaste a la superficie");
+ }
+
+ pearls.forEach(p=>{
+  if(!p.got){
+   p.group.rotation.y+=dt;
+   p.group.position.y+=Math.sin(t*2+p.group.position.x)*.002;
+  }
+ });
+
+ specials.forEach(p=>{
+  if(!p.got){
+   p.group.rotation.y+=dt*1.3;
+   p.group.position.y+=Math.sin(t*2)*.003;
+  }
+ });
+
+ treasures.forEach(t=>{
+  if(!t.got)t.group.rotation.y=Math.sin(clock.elapsedTime*.6)*.08;
+ });
+
+ fish.forEach(o=>{
+  o.f.position.x=o.base.x+Math.sin(t*o.speed)*5;
+  o.f.position.z=o.base.z+Math.cos(t*o.speed)*5;
+  o.f.rotation.y=Math.sin(t*o.speed)*.5;
+ });
+
+ bubbles.forEach(b=>{
+  b.position.y+=dt*1.8;
+  if(b.position.y>25)b.position.y=-29;
+ });
+
+ const target=new THREE.Vector3(
+  player.position.x+Math.sin(yaw)*10,
+  player.position.y+4+pitch*3,
+  player.position.z+Math.cos(yaw)*10
+ );
+
+ camera.position.lerp(target,1-Math.pow(.001,dt));
+ camera.lookAt(player.position.x,player.position.y+.4,player.position.z);
+
+ update();
+ renderer.render(scene,camera);
+}
+
+$("start").onclick=()=>{
+ $("menu").classList.add("hidden");
+ started=true;
+ say("¡Bienvenida al océano amor! Encuentra tu primera perla.");
+ clock.start();
+ animate();
+};
+
+window.addEventListener("resize",()=>{
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+});
+
+update();
+camera.position.set(0,3,10);
+camera.lookAt(player.position);
+})();
+</script>
+</body>
+</html>
